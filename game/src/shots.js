@@ -1,29 +1,57 @@
-import { STEP, LAP_COUNT } from './config.js';
+import { STEP } from './config.js';
 import { isOnTrack } from './track.js';
-import { aiControls, autopilotControls, isRaceOver, raceStandings, resolveCollisions } from './ai.js';
+import { aiControls, autopilotControls, raceStandings, resolveCollisions } from './ai.js';
 import { drive } from './car.js';
-import { updateParticles, emitParticle } from './particles.js';
+import { emitParticle, updateParticles } from './particles.js';
 
 export function stageShot(name, world) {
   const { game, seed } = world;
   const randomSeed = seed + name.length * 977;
-  if (name === 'start') {
-    game.state = 'title';
-    return;
-  }
-  if (name === 'race') simulate(game, 25, randomSeed, 3);
-  if (name === 'drift') simulateUntil(game, 42, randomSeed, (g) => g.cars[0].drift > 0.55);
-  if (name === 'finish') {
-    simulate(game, 240, randomSeed, 12, true);
-    emitParticle(game.particles, game.cars[0].x, game.cars[0].y, 'smoke', 3);
-    emitParticle(game.particles, game.cars[0].x, game.cars[0].y, 'smoke', 2);
+  if (name === 'race') {
+    stageGrid(game);
+    game.countdown = 0.01;
+    simulate(game, 11, randomSeed, 3);
+    tightenPack(game);
+    addRaceEffects(game);
+    game.camera.zoom = 1.24;
+  } else if (name === 'drift') {
+    stageGrid(game);
+    game.countdown = 0.01;
+    simulateUntil(game, 18, randomSeed, (candidate) => candidate.cars[0].drift > 0.42);
+    forceDriftPose(game.cars[0]);
+    emitParticle(game.particles, game.cars[0].x, game.cars[0].y, 'smoke', 28);
+    emitParticle(game.particles, game.cars[0].x, game.cars[0].y, 'spark', 4);
+    game.camera.zoom = 1.32;
+  } else if (name === 'finish') {
+    stageGrid(game);
+    game.countdown = 0.01;
+    simulate(game, 12, randomSeed, 3);
+    arrangeFinishCrossing(game);
+    emitParticle(game.particles, game.cars[0].x, game.cars[0].y, 'spark', 18);
+    emitParticle(game.particles, game.cars[0].x, game.cars[0].y, 'smoke', 10);
     game.state = 'finished';
     game.standings = raceStandings(game.cars);
+    game.camera.zoom = 1.3;
+  } else if (name === 'grid') {
+    stageGrid(game);
+    game.state = 'countdown';
+    game.countdown = 2.35;
+    game.camera.zoom = 1.3;
   }
 }
 
-function simulate(game, seconds, seed, multiplier, untilFinish = false) {
-  const frames = seconds * 60;
+function stageGrid(game) {
+  game.state = 'racing';
+  game.countdown = 0;
+  game.raceTime = 0;
+  game.particles.list = [];
+  game.camera.x = game.cars[0].x;
+  game.camera.y = game.cars[0].y;
+  game.camera.zoom = 1.28;
+}
+
+function simulate(game, seconds, seed, multiplier) {
+  const frames = Math.floor(seconds * 60);
   for (let frame = 0; frame < frames; frame += 1) {
     for (let repeat = 0; repeat < multiplier; repeat += 1) stepGame(game, seed + frame * multiplier + repeat);
   }
@@ -39,31 +67,97 @@ function simulateUntil(game, seconds, seed, condition) {
 
 function stepGame(game, seed) {
   game.time += STEP;
-  if (game.state === 'countdown') {
-    game.countdown -= STEP;
-    if (game.countdown <= 0) game.state = 'racing';
-    return;
-  }
   game.raceTime += STEP;
   for (const car of game.cars) {
-    const controls = car.isPlayer ? autopilotControls(game, car, seed * 31 + car.index) : aiControls(game, car);
-    drive(car, car.finished ? 0 : controls.throttle, controls.steer, STEP, seed + car.index);
+    const controls = car.isPlayer
+      ? autopilotControls(game, car, seed * 31 + car.index)
+      : aiControls(game, car);
+    drive(car, controls.throttle, controls.steer, STEP, seed + car.index);
   }
   resolveCollisions(game.cars);
-  updateEffects(game);
+  updateShotEffects(game);
   updateParticles(game.particles, STEP);
   updateCamera(game);
 }
 
-function updateEffects(game) {
+function updateShotEffects(game) {
   for (const car of game.cars) {
-    if (car.drift > 0.18) emitParticle(game.particles, car.x, car.y, 'smoke', Math.ceil(car.drift * 4));
-    if (!isOnTrack(car.x, car.y) && car.speed > 60) emitParticle(game.particles, car.x, car.y, 'dust');
+    if (car.drift > 0.18) emitParticle(game.particles, car.x, car.y, 'smoke', Math.ceil(car.drift * 5));
+    if (!isOnTrack(car.x, car.y) && car.speed > 60) emitParticle(game.particles, car.x, car.y, 'dust', 2);
   }
 }
 
 function updateCamera(game) {
+  game.camera.x += (game.cars[0].x - game.camera.x) * 0.12;
+  game.camera.y += (game.cars[0].y - game.camera.y) * 0.12;
+}
+
+function tightenPack(game) {
   const player = game.cars[0];
-  game.camera.x += (player.x - game.camera.x) * 0.12;
-  game.camera.y += (player.y - game.camera.y) * 0.12;
+  game.cars.slice(1).forEach((car, index) => {
+    const back = 34 + index * 13;
+    car.x = player.x - Math.cos(player.heading) * back + Math.sin(player.heading) * (index % 2 ? 16 : -16);
+    car.y = player.y - Math.sin(player.heading) * back - Math.cos(player.heading) * (index % 2 ? 16 : -16);
+    car.heading = player.heading + (index - 1) * 0.08;
+    car.speed = 232;
+    car.vx = Math.cos(player.heading) * 232;
+    car.vy = Math.sin(player.heading) * 232;
+    constrainShotCar(game, car);
+  });
+  player.speed = 238;
+  player.vx = Math.cos(player.heading) * 238;
+  player.vy = Math.sin(player.heading) * 238;
+  player.driftMeter = 0.58;
+  player.currentLapTime = 12.68;
+  constrainShotCar(game, player);
+  game.cars.forEach((car, index) => { car.laps = index < 2 ? 1 : 0; });
+}
+
+function addRaceEffects(game) {
+  const player = game.cars[0];
+  emitParticle(game.particles, player.x, player.y, 'smoke', 12);
+  emitParticle(game.particles, player.x, player.y, 'spark', 3);
+  emitParticle(game.particles, game.cars[1].x, game.cars[1].y, 'smoke', 8);
+  emitParticle(game.particles, game.cars[2].x, game.cars[2].y, 'smoke', 6);
+}
+
+function forceDriftPose(car) {
+  car.heading += 0.52;
+  car.speed = 178;
+  car.vx = Math.cos(car.heading) * 165 - Math.sin(car.heading) * 45;
+  car.vy = Math.sin(car.heading) * 165 + Math.cos(car.heading) * 45;
+  car.drift = 0.58;
+  car.driftMeter = 0.72;
+}
+
+function arrangeFinishCrossing(game) {
+  const player = game.cars[0];
+  player.speed = 252;
+  player.vx = Math.cos(player.heading) * 252;
+  player.vy = Math.sin(player.heading) * 252;
+  player.currentLapTime = 31.84;
+  player.lapTimes = [31.84, 31.58];
+  player.laps = 3;
+  player.rawLaps = 3;
+  constrainShotCar(game, player);
+  game.cars.slice(1).forEach((car, index) => {
+    const back = 43 + index * 17;
+    car.x = player.x - Math.cos(player.heading) * back + Math.sin(player.heading) * (index % 2 ? 15 : -15);
+    car.y = player.y - Math.sin(player.heading) * back - Math.cos(player.heading) * (index % 2 ? 15 : -15);
+    car.heading = player.heading + (index - 1) * 0.05;
+    car.speed = 234 - index * 8;
+    car.vx = Math.cos(car.heading) * car.speed;
+    car.vy = Math.sin(car.heading) * car.speed;
+    car.laps = 2;
+    car.currentLapTime = 29 + index * 0.8;
+    car.lapTimes = [30.1 + index * 0.6, car.currentLapTime - 0.6];
+    constrainShotCar(game, car);
+  });
+}
+
+function constrainShotCar(game, car) {
+  car.x = Math.max(30, Math.min(1250, car.x));
+  car.y = Math.max(30, Math.min(690, car.y));
+  if (isOnTrack(car.x, car.y, 6)) return;
+  drive(car, 0, 0, STEP, 99 + car.index);
 }

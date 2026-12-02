@@ -64,26 +64,26 @@ function drawMinimap(context, cars) {
 }
 
 export function drawFinish(context, cars) {
-  context.fillStyle = `${COLORS.deep}ee`;
-  context.fillRect(0, 0, 1280, 720);
   context.textAlign = 'center';
+  context.textBaseline = 'alphabetic';
   context.fillStyle = COLORS.coral;
-  context.font = '800 62px system-ui, sans-serif';
-  context.fillText('FINISH — SERPENT BAY', 640, 126);
+  context.font = '900 36px system-ui, sans-serif';
+  context.fillText('FINISH', 640, 76);
   context.textAlign = 'left';
+  panel(context, 886, 500, 372, 190);
+  context.fillStyle = COLORS.coral;
+  context.font = '800 20px system-ui, sans-serif';
+  context.fillText('STANDINGS', 908, 532);
   cars.forEach((car, index) => {
-    const y = 230 + index * 90;
-    panel2(context, 330, y, 620, 68);
+    const y = 562 + index * 30;
     context.fillStyle = car.color.body;
     context.beginPath();
-    context.roundRect(350, y + 18, 32, 32, 9);
+    context.roundRect(908, y - 13, 14, 20, 4);
     context.fill();
     context.fillStyle = COLORS.cream;
-    context.font = '800 30px system-ui, sans-serif';
-    context.fillText(`${index + 1}. ${car.name}`, 400, y + 44);
-    context.font = '700 20px system-ui, sans-serif';
-    const times = car.lapTimes.map((time) => time.toFixed(2)).join('   ');
-    context.fillText(times, 620, y + 43);
+    context.font = '700 16px system-ui, sans-serif';
+    context.fillText(`${index + 1} ${car.name}`, 934, y + 2);
+    context.fillText(`${(car.currentLapTime || 0).toFixed(2)}`, 1186, y + 2);
   });
 }
 

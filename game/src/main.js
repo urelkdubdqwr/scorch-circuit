@@ -44,13 +44,13 @@ export function createGame(canvas, context, seed = 1) {
     canvas, context, random: makeRng(seed), cars, state: STATE_TITLE,
     time: 0, countdown: COUNTDOWN_TIME, raceTime: 0, shake: 0, lastBeep: null,
     particles: createParticles(seed), standings: [], audio: createAudio(),
-    camera: { x: cars[0].x, y: cars[0].y, zoom: 1 },
+    camera: { x: cars[0].x, y: cars[0].y, zoom: 1.38 },
   };
 }
 
 function updateCamera(game) {
   const player = game.cars[0];
-  const targetZoom = 1.12 - Math.min(0.2, Math.abs(player.speed) / CAR.maxSpeed * 0.2);
+  const targetZoom = 1.3 - Math.min(0.18, Math.abs(player.speed) / CAR.maxSpeed * 0.18);
   game.camera.zoom += (targetZoom - game.camera.zoom) * 0.08;
   game.camera.x += (player.x - game.camera.x) * 0.12;
   game.camera.y += (player.y - game.camera.y) * 0.12;
@@ -63,7 +63,7 @@ function updateEffects(game) {
     if (car.drift > 0.16) emitParticle(game.particles, car.x, car.y, 'smoke', Math.ceil(car.drift * 4));
     if (!isOnTrack(car.x, car.y)) emitParticle(game.particles, car.x, car.y, 'dust');
     if (car.speed > 225) emitParticle(game.particles, car.x - Math.cos(car.heading) * 14, car.y - Math.sin(car.heading) * 14, 'speed');
-    if (Math.abs(car.speed) > 20) emitParticle(game.particles, car.x - Math.cos(car.heading) * 16, car.y - Math.sin(car.heading) * 16, 'exhaust');
+    if (Math.abs(car.speed) > 235) emitParticle(game.particles, car.x - Math.cos(car.heading) * 18, car.y - Math.sin(car.heading) * 18, 'exhaust');
   }
   updateParticles(game.particles, STEP);
   game.audio.update(game.cars[0]);
@@ -121,6 +121,28 @@ function roundRect(context, x, y, width, height, radius) {
 }
 
 function drawTrack(context) {
+  context.fillStyle = COLORS.sandDeep;
+  for (const [x, y, width, height] of [[70, 610, 230, 70], [1130, 105, 190, 90], [180, 90, 140, 75], [980, 635, 210, 60]]) {
+    context.beginPath();
+    context.ellipse(x + width / 2, y + height / 2, width / 2, height / 2, 0, 0, Math.PI * 2);
+    context.fill();
+  }
+  context.fillStyle = `${COLORS.teal}66`;
+  for (const [x, y, height] of [[340, 590, 38], [700, 100, 42], [1080, 590, 36], [190, 350, 34]]) {
+    context.beginPath();
+    context.ellipse(x, y, 5, height, 0, 0, Math.PI * 2);
+    context.fill();
+    for (let leaf = 0; leaf < 6; leaf += 1) {
+      const angle = (Math.PI * 2 * leaf) / 6 + (x % 3) * 0.2;
+      context.save();
+      context.translate(x, y);
+      context.rotate(angle);
+      context.beginPath();
+      context.ellipse(height * 0.55, 0, height * 0.45, height * 0.11, 0, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
+    }
+  }
   context.lineWidth = 142;
   context.strokeStyle = COLORS.teal;
   context.lineCap = 'round';
@@ -135,10 +157,33 @@ function drawTrack(context) {
   context.lineWidth = 2;
   context.strokeStyle = `${COLORS.cream}55`;
   context.stroke();
-  for (let index = 0; index < 12; index += 1) {
-    context.fillStyle = index % 2 ? COLORS.deep : COLORS.cream;
-    context.fillRect(268 + index * 5, 534 + (index % 2) * 5, 5, 10);
+  const start = TRACK_POINTS[Math.floor(TRACK_POINTS.length * 0.03)];
+  const next = TRACK_POINTS[(Math.floor(TRACK_POINTS.length * 0.03) + 1) % TRACK_POINTS.length];
+  const startAngle = Math.atan2(next.y - start.y, next.x - start.x);
+  context.save();
+  context.translate(start.x, start.y);
+  context.rotate(startAngle);
+  for (let row = -2; row <= 2; row += 1) {
+    for (let column = -7; column <= 7; column += 1) {
+      context.fillStyle = (row + column) % 2 ? COLORS.cream : COLORS.deep;
+      context.fillRect(row * 5 - 2, column * 8 - 4, 5, 8);
+    }
   }
+  context.fillStyle = COLORS.deep;
+  context.fillRect(20, -86, 16, 172);
+  context.fillRect(20, -86, 46, 22);
+  context.fillRect(20, 64, 46, 22);
+  context.fillStyle = COLORS.coral;
+  context.fillRect(36, -70, 8, 140);
+  context.fillStyle = COLORS.cream;
+  context.fillRect(58, -38, 54, 76);
+  for (let row = 0; row < 5; row += 1) {
+    for (let column = 0; column < 4; column += 1) {
+      context.fillStyle = (row + column) % 2 ? COLORS.deep : COLORS.cream;
+      context.fillRect(63 + row * 9, -33 + column * 9, 9, 9);
+    }
+  }
+  context.restore();
 }
 
 function drawCar(context, car) {
@@ -146,7 +191,7 @@ function drawCar(context, car) {
     context.save();
     context.translate(mark.x, mark.y);
     context.rotate(mark.angle);
-    context.fillStyle = `rgba(20,30,30,${mark.life * 0.18})`;
+    context.fillStyle = `rgba(30,40,40,${mark.life * 0.07})`;
     context.fillRect(-6, -6, 12, 2);
     context.restore();
   }
@@ -164,9 +209,25 @@ function drawCar(context, car) {
   roundRect(context, -CAR.length / 2, -CAR.width / 2, CAR.length, CAR.width, 5);
   context.fill();
   context.fillStyle = car.color.trim;
-  if (car.color.detail === 'stripe') context.fillRect(-CAR.length / 2 + 4, -1.5, CAR.length - 8, 3);
-  else if (car.color.detail === 'scoop') context.fillRect(-2, -4, 8, 8);
-  else context.fillRect(CAR.length / 2 - 5, -CAR.width / 2 - 1, 3, CAR.width + 2);
+  if (car.color.detail === 'stripe') context.fillRect(-CAR.length / 2 + 4, -3, CAR.length - 8, 6);
+  else if (car.color.detail === 'scoop') context.fillRect(-3, -6, 11, 12);
+  else context.fillRect(CAR.length / 2 - 7, -CAR.width / 2 - 2, 5, CAR.width + 4);
+  context.fillStyle = 'rgba(23,38,45,0.78)';
+  context.beginPath();
+  context.roundRect(CAR.length * 0.03, -CAR.width * 0.29, CAR.length * 0.23, CAR.width * 0.58, 3);
+  context.fill();
+  context.fillStyle = car.color.body;
+  context.fillRect(CAR.length / 2 - 8, -CAR.width / 2 - 3, CAR.length * 0.15, CAR.width + 6);
+  if (car.isPlayer) {
+    context.fillStyle = COLORS.cream;
+    context.beginPath();
+    context.moveTo(-CAR.length * 0.42, -CAR.width * 0.28);
+    context.lineTo(-CAR.length * 0.24, 0);
+    context.lineTo(-CAR.length * 0.42, CAR.width * 0.28);
+    context.lineTo(-CAR.length * 0.34, 0);
+    context.closePath();
+    context.fill();
+  }
   context.restore();
 }
 

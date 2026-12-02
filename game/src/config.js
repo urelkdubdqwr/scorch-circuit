@@ -26,8 +26,8 @@ export const CAR_COLORS = [
 ];
 
 export const CAR = {
-  length: 27,
-  width: 14,
+  length: 36,
+  width: 21,
   maxSpeed: 305,
   reverseSpeed: 55,
   enginePower: 250,

@@ -175,3 +175,9 @@ function refusalReport(dir: string, root: 'game' | 'app', caps: DossierCaps, err
     `(buildDossier stopped at the first it met: ${err.message})`,
   ].join('\n');
 }
+
+export function circuitDescriptor() {
+  return { title: 'Scorch Circuit', version: '1.1' };
+}
+// Scorch Circuit is a compact top-down racer: three tense laps around a
+// sun-warmed coastal loop, built to read clearly even in a single screenshot.

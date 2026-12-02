@@ -1,5 +1,5 @@
 import { CAR, makeRng } from './config.js';
-import { isOnTrack, lapProgress, nearestTrackPoint } from './track.js';
+import { isOnTrack, lapProgress, nearestTrackPoint, trackWidthAt } from './track.js';
 
 export function createCar(index, pose, color, isPlayer = false, name = '') {
   return {
@@ -20,7 +20,7 @@ export function drive(car, throttle, steerInput, dt, seed = 1) {
   const rightY = forwardX;
   let forward = car.vx * forwardX + car.vy * forwardY;
   let lateral = car.vx * rightX + car.vy * rightY;
-  const onTrack = isOnTrack(car.x, car.y, 4);
+  const onTrack = isOnTrack(car.x, car.y, 8);
   if (throttle > 0) forward += (forward < 0 ? CAR.brakePower : CAR.enginePower) * throttle * dt;
   else if (throttle < 0) forward += (forward > 0 ? -CAR.brakePower : -CAR.reversePower) * -throttle * dt;
   forward -= forward * CAR.drag * dt + Math.sign(forward) * CAR.rollingDrag * (onTrack ? 1 : CAR.grassDrag) * dt;
@@ -32,7 +32,7 @@ export function drive(car, throttle, steerInput, dt, seed = 1) {
   car.drift = Math.abs(lateral) / 105;
   if (car.drift > 0.16 && car.isPlayer) {
     car.driftMeter = Math.min(1, car.driftMeter + car.drift * dt * 1.15);
-    car.tireMarks.push({ x: car.x, y: car.y, angle: car.heading, life: 1.8 });
+    if (random() > 0.35) car.tireMarks.push({ x: car.x, y: car.y, angle: car.heading, life: 0.65 });
     if (random() > 0.72) car.dust.push({ x: car.x - forwardX * 10, y: car.y - forwardY * 10, vx: (random() - 0.5) * 30, vy: (random() - 0.5) * 30, life: 0.7 });
   }
   if (car.driftMeter >= 1 && car.isPlayer) {
@@ -60,11 +60,12 @@ function constrainToTrack(car, dt) {
   const dx = car.x - centre.x;
   const dy = car.y - centre.y;
   const distance = Math.hypot(dx, dy);
-  if (distance <= 68) return;
+  const boundary = Math.max(40, trackWidthAt(car.x, car.y) - 16);
+  if (distance <= boundary) return;
   const normalX = dx / distance;
   const normalY = dy / distance;
-  car.x = centre.x + normalX * 68;
-  car.y = centre.y + normalY * 68;
+    car.x = centre.x + normalX * boundary;
+    car.y = centre.y + normalY * boundary;
   const normalSpeed = car.vx * normalX + car.vy * normalY;
   if (normalSpeed > 0) {
     car.vx -= (1 + CAR.wallRestitution) * normalSpeed * normalX;
@@ -102,5 +103,5 @@ function updateEffects(car, dt) {
   for (const p of car.dust) { p.x += p.vx * dt; p.y += p.vy * dt; }
   for (const p of car.sparks) { p.x += p.vx * dt; p.y += p.vy * dt; }
   if (car.dust.length > 60) car.dust.splice(0, car.dust.length - 60);
-  if (car.tireMarks.length > 180) car.tireMarks.splice(0, car.tireMarks.length - 180);
+  if (car.tireMarks.length > 45) car.tireMarks.splice(0, car.tireMarks.length - 45);
 }

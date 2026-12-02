@@ -34,18 +34,18 @@ export function updateParticles(system, dt) {
     particle.life -= dt;
   }
   system.list = system.list.filter((particle) => particle.life > 0);
-  if (system.list.length > 650) system.list.splice(0, system.list.length - 650);
+  if (system.list.length > 340) system.list.splice(0, system.list.length - 340);
 }
 
 export function drawParticles(context, system) {
   for (const particle of system.list) {
     const alpha = Math.max(0, particle.life / particle.maxLife);
-    if (particle.kind === 'smoke') context.fillStyle = `rgba(238,230,217,${alpha * 0.26})`;
+    if (particle.kind === 'smoke') context.fillStyle = `rgba(238,230,217,${alpha * 0.38})`;
     else if (particle.kind === 'dust') context.fillStyle = `rgba(223,192,138,${alpha * 0.4})`;
     else if (particle.kind === 'spark') context.fillStyle = `rgba(255,196,100,${alpha})`;
     else context.fillStyle = `rgba(247,234,212,${alpha * 0.12})`;
     context.beginPath();
-    context.arc(particle.x, particle.y, particle.size * (particle.kind === 'speed' ? 1 : 1 + (1 - alpha)), 0, Math.PI * 2);
+    context.arc(particle.x, particle.y, particle.size * (particle.kind === 'speed' ? 1 : 1.25 + (1 - alpha)), 0, Math.PI * 2);
     context.fill();
   }
 }

@@ -76,7 +76,7 @@ export function resolveCollisions(cars) {
       const dx = second.x - first.x;
       const dy = second.y - first.y;
       const distance = Math.hypot(dx, dy);
-      const minimum = 21;
+      const minimum = 34;
       if (distance >= minimum || distance === 0) continue;
       const pushX = dx / distance * (minimum - distance) * 0.5;
       const pushY = dy / distance * (minimum - distance) * 0.5;
