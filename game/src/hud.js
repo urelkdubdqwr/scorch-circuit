@@ -1,4 +1,4 @@
-import { COLORS, LAP_COUNT } from './config.js';
+import { CAR, COLORS, LAP_COUNT } from './config.js';
 import { MINIMAP_POINTS } from './track.js';
 import { raceStandings } from './ai.js';
 
@@ -16,6 +16,24 @@ export function drawHud(game) {
   const position = standings.indexOf(player) + 1;
   context.save();
   context.setTransform(1, 0, 0, 1, 0, 0);
+  const speedRatio = Math.max(0, (player.speed - 260) / (CAR.maxSpeed - 260));
+  if (speedRatio > 0) {
+    context.save();
+    context.globalAlpha = speedRatio * 0.16;
+    context.strokeStyle = COLORS.cream;
+    context.lineCap = 'round';
+    context.lineWidth = 3;
+    for (let index = 0; index < 20; index += 1) {
+      const angle = (Math.PI * 2 * index) / 20 + game.time * 2;
+      const inner = 360 + (index % 4) * 28;
+      const outer = inner + 80 + speedRatio * 90;
+      context.beginPath();
+      context.moveTo(640 + Math.cos(angle) * inner, 360 + Math.sin(angle) * inner);
+      context.lineTo(640 + Math.cos(angle) * outer, 360 + Math.sin(angle) * outer);
+      context.stroke();
+    }
+    context.restore();
+  }
   panel(context, 18, 18, 258, 108);
   context.fillStyle = COLORS.cream;
   context.textBaseline = 'alphabetic';

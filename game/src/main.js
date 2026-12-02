@@ -150,6 +150,9 @@ function drawTrack(context) {
   context.beginPath();
   TRACK_POINTS.forEach((point, index) => index === 0 ? context.moveTo(point.x, point.y) : context.lineTo(point.x, point.y));
   context.closePath();
+  context.lineWidth = 128;
+  context.strokeStyle = COLORS.deep;
+  context.stroke();
   context.stroke();
   context.lineWidth = 112;
   context.strokeStyle = COLORS.asphalt;
@@ -157,6 +160,19 @@ function drawTrack(context) {
   context.lineWidth = 2;
   context.strokeStyle = `${COLORS.cream}55`;
   context.stroke();
+  for (let index = 0; index < TRACK_POINTS.length; index += 4) {
+    const point = TRACK_POINTS[index];
+    const tangent = TRACK_POINTS[(index + 1) % TRACK_POINTS.length];
+    const angle = Math.atan2(tangent.y - point.y, tangent.x - point.x);
+    context.save();
+    context.translate(point.x, point.y);
+    context.rotate(angle);
+    context.fillStyle = index % 8 ? COLORS.kerbRed : COLORS.cream;
+    context.fillRect(-9, 58, 18, 17);
+    context.fillStyle = index % 8 ? COLORS.cream : COLORS.kerbRed;
+    context.fillRect(-9, -75, 18, 17);
+    context.restore();
+  }
   const start = TRACK_POINTS[Math.floor(TRACK_POINTS.length * 0.03)];
   const next = TRACK_POINTS[(Math.floor(TRACK_POINTS.length * 0.03) + 1) % TRACK_POINTS.length];
   const startAngle = Math.atan2(next.y - start.y, next.x - start.x);
@@ -187,12 +203,20 @@ function drawTrack(context) {
 }
 
 function drawCar(context, car) {
+  for (const streak of car.motionStreaks) {
+    context.save();
+    context.translate(streak.x, streak.y);
+    context.rotate(streak.angle);
+    context.fillStyle = `rgba(247,234,212,${streak.life * 2.4})`;
+    context.fillRect(-streak.length, -1.2, streak.length, 2.4);
+    context.restore();
+  }
   for (const mark of car.tireMarks) {
     context.save();
     context.translate(mark.x, mark.y);
     context.rotate(mark.angle);
-    context.fillStyle = `rgba(30,40,40,${mark.life * 0.07})`;
-    context.fillRect(-6, -6, 12, 2);
+    context.fillStyle = `rgba(28,34,36,${Math.min(0.24, mark.life * 0.09)})`;
+    context.fillRect(-10, -7, 20, 4);
     context.restore();
   }
   for (const particle of car.sparks) {

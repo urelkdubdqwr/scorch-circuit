@@ -8,7 +8,7 @@ export function createCar(index, pose, color, isPlayer = false, name = '') {
     drift: 0, driftMeter: 0.25, boostTime: 0,
     progress: 0, rawLaps: 0, laps: 0, lapTimes: [], currentLapTime: 0,
     bestLap: Infinity, finished: false, wallContact: false,
-    sparks: [], dust: [], tireMarks: [],
+    sparks: [], dust: [], tireMarks: [], motionStreaks: [],
   };
 }
 
@@ -32,7 +32,7 @@ export function drive(car, throttle, steerInput, dt, seed = 1) {
   car.drift = Math.abs(lateral) / 105;
   if (car.drift > 0.16 && car.isPlayer) {
     car.driftMeter = Math.min(1, car.driftMeter + car.drift * dt * 1.15);
-    if (random() > 0.35) car.tireMarks.push({ x: car.x, y: car.y, angle: car.heading, life: 0.65 });
+    if (random() > 0.2) car.tireMarks.push({ x: car.x, y: car.y, angle: car.heading, life: 4 });
     if (random() > 0.72) car.dust.push({ x: car.x - forwardX * 10, y: car.y - forwardY * 10, vx: (random() - 0.5) * 30, vy: (random() - 0.5) * 30, life: 0.7 });
   }
   if (car.driftMeter >= 1 && car.isPlayer) {
@@ -97,11 +97,23 @@ function updateRaceProgress(car, dt) {
 }
 
 function updateEffects(car, dt) {
+  if (car.speed > CAR.maxSpeed * 0.6) {
+    const streakCount = car.speed > CAR.maxSpeed * 0.82 ? 3 : 2;
+    for (let index = 0; index < streakCount; index += 1) {
+      car.motionStreaks.push({
+        x: car.x - Math.cos(car.heading) * 15 + (index - 1) * 5 * Math.sin(car.heading),
+        y: car.y - Math.sin(car.heading) * 15 - (index - 1) * 5 * Math.cos(car.heading),
+        angle: car.heading, length: 20 + car.speed * 0.16, life: 0.16,
+      });
+    }
+  }
   car.dust = car.dust.filter((p) => (p.life -= dt) > 0);
   car.sparks = car.sparks.filter((p) => (p.life -= dt) > 0);
+  car.motionStreaks = car.motionStreaks.filter((p) => (p.life -= dt) > 0);
   car.tireMarks = car.tireMarks.filter((p) => (p.life -= dt) > 0);
   for (const p of car.dust) { p.x += p.vx * dt; p.y += p.vy * dt; }
   for (const p of car.sparks) { p.x += p.vx * dt; p.y += p.vy * dt; }
   if (car.dust.length > 60) car.dust.splice(0, car.dust.length - 60);
-  if (car.tireMarks.length > 45) car.tireMarks.splice(0, car.tireMarks.length - 45);
+  if (car.motionStreaks.length > 30) car.motionStreaks.splice(0, car.motionStreaks.length - 30);
+  if (car.tireMarks.length > 300) car.tireMarks.splice(0, car.tireMarks.length - 300);
 }

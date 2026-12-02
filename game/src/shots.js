@@ -83,6 +83,18 @@ function stepGame(game, seed) {
 function updateShotEffects(game) {
   for (const car of game.cars) {
     if (car.drift > 0.18) emitParticle(game.particles, car.x, car.y, 'smoke', Math.ceil(car.drift * 5));
+    if (car.drift > 0.16) {
+      const forwardX = Math.cos(car.heading);
+      const forwardY = Math.sin(car.heading);
+      for (let side = -1; side <= 1; side += 2) {
+        car.tireMarks.push({
+          x: car.x - forwardX * 12 + forwardY * side * 8,
+          y: car.y - forwardY * 12 - forwardX * side * 8,
+          angle: car.heading, life: 4,
+        });
+      }
+      if (car.tireMarks.length > 300) car.tireMarks.splice(0, car.tireMarks.length - 300);
+    }
     if (!isOnTrack(car.x, car.y) && car.speed > 60) emitParticle(game.particles, car.x, car.y, 'dust', 2);
   }
 }
@@ -108,8 +120,12 @@ function tightenPack(game) {
   player.vx = Math.cos(player.heading) * 238;
   player.vy = Math.sin(player.heading) * 238;
   player.driftMeter = 0.58;
+  player.drift = 0.27;
   player.currentLapTime = 12.68;
   constrainShotCar(game, player);
+  player.heading += 0.08;
+  player.vx = Math.cos(player.heading) * 234 - Math.sin(player.heading) * 18;
+  player.vy = Math.sin(player.heading) * 234 + Math.cos(player.heading) * 18;
   game.cars.forEach((car, index) => { car.laps = index < 2 ? 1 : 0; });
 }
 
@@ -122,12 +138,20 @@ function addRaceEffects(game) {
 }
 
 function forceDriftPose(car) {
-  car.heading += 0.52;
-  car.speed = 178;
-  car.vx = Math.cos(car.heading) * 165 - Math.sin(car.heading) * 45;
-  car.vy = Math.sin(car.heading) * 165 + Math.cos(car.heading) * 45;
-  car.drift = 0.58;
+  car.heading += 0.62;
+  car.speed = 212;
+  car.vx = Math.cos(car.heading) * 180 - Math.sin(car.heading) * 88;
+  car.vy = Math.sin(car.heading) * 180 + Math.cos(car.heading) * 88;
+  car.drift = 0.86;
   car.driftMeter = 0.72;
+  for (let index = 0; index < 26; index += 1) {
+    const progress = index / 26;
+    const distance = progress * 145;
+    const angle = car.heading + 0.28 - progress * 0.66;
+    car.tireMarks.push({ x: car.x - Math.cos(angle) * distance, y: car.y - Math.sin(angle) * distance, angle, life: 4 });
+    car.tireMarks.push({ x: car.x - Math.cos(angle) * distance + 16, y: car.y - Math.sin(angle) * distance + 16, angle, life: 4 });
+  }
+  car.tireMarks.splice(0, Math.max(0, car.tireMarks.length - 300));
 }
 
 function arrangeFinishCrossing(game) {
