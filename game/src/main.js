@@ -1,6 +1,11 @@
 import { CAR, CAR_COLORS, COLORS, COUNTDOWN_TIME, STEP, VIEW, makeRng } from './config.js';
-import { MINIMAP_POINTS, TRACK_POINTS, startingGrid } from './track.js';
+import { TRACK_POINTS, isOnTrack, startingGrid } from './track.js';
 import { createCar, drive } from './car.js';
+import { aiControls, isRaceOver, raceStandings, resolveCollisions } from './ai.js';
+import { createParticles, drawParticles, emitParticle, updateParticles } from './particles.js';
+import { drawFinish, drawHud } from './hud.js';
+import { createAudio, playCountdown } from './audio.js';
+import { stageShot } from './shots.js';
 
 const STATE_TITLE = 'title';
 const STATE_COUNTDOWN = 'countdown';
@@ -37,7 +42,8 @@ export function createGame(canvas, context, seed = 1) {
   const cars = grid.map((pose, index) => createCar(index, pose, CAR_COLORS[index], index === 0, `DRIVER ${index + 1}`));
   return {
     canvas, context, random: makeRng(seed), cars, state: STATE_TITLE,
-    time: 0, countdown: COUNTDOWN_TIME, raceTime: 0, shake: 0,
+    time: 0, countdown: COUNTDOWN_TIME, raceTime: 0, shake: 0, lastBeep: null,
+    particles: createParticles(seed), standings: [], audio: createAudio(),
     camera: { x: cars[0].x, y: cars[0].y, zoom: 1 },
   };
 }
@@ -53,11 +59,27 @@ function updateCamera(game) {
 
 function updateEffects(game) {
   for (const car of game.cars) {
-    if (car.wallContact) game.shake = Math.min(1, game.shake + 0.2);
-    if (game.random() > 0.94 && Math.abs(car.speed) > 60) {
-      car.dust.push({ x: car.x, y: car.y, vx: (game.random() - 0.5) * 35, vy: (game.random() - 0.5) * 35, life: 0.5 });
-    }
+    if (car.wallContact) game.shake = Math.min(1, game.shake + 0.18);
+    if (car.drift > 0.16) emitParticle(game.particles, car.x, car.y, 'smoke', Math.ceil(car.drift * 4));
+    if (!isOnTrack(car.x, car.y)) emitParticle(game.particles, car.x, car.y, 'dust');
+    if (car.speed > 225) emitParticle(game.particles, car.x - Math.cos(car.heading) * 14, car.y - Math.sin(car.heading) * 14, 'speed');
+    if (Math.abs(car.speed) > 20) emitParticle(game.particles, car.x - Math.cos(car.heading) * 16, car.y - Math.sin(car.heading) * 16, 'exhaust');
   }
+  updateParticles(game.particles, STEP);
+  game.audio.update(game.cars[0]);
+}
+
+function playerControls(keys, game) {
+  const boostKey = keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('Space');
+  const player = game.cars[0];
+  if (boostKey && player.driftMeter > 0.08 && game.state === STATE_RACING) {
+    player.driftMeter = Math.max(0, player.driftMeter - STEP * 0.7);
+    player.boostTime = Math.max(player.boostTime, 0.08);
+  }
+  return {
+    throttle: keys.has('ArrowUp') || keys.has('KeyW') ? 1 : keys.has('ArrowDown') || keys.has('KeyS') ? -1 : 0,
+    steer: keys.has('ArrowLeft') || keys.has('KeyA') ? -1 : keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0,
+  };
 }
 
 function update(game, input) {
@@ -68,6 +90,11 @@ function update(game, input) {
   }
   if (game.state === STATE_COUNTDOWN) {
     game.countdown -= STEP;
+    const number = Math.ceil(game.countdown - 0.6);
+    if (number !== game.lastBeep) {
+      game.lastBeep = number;
+      playCountdown(game.audio, number);
+    }
     game.shake = Math.max(game.shake, 0.04 + Math.max(0, 1 - game.countdown / COUNTDOWN_TIME) * 0.06);
     if (game.countdown <= 0) game.state = STATE_RACING;
     updateCamera(game);
@@ -75,12 +102,17 @@ function update(game, input) {
   }
   game.raceTime += STEP;
   for (const car of game.cars) {
-    const throttle = car.isPlayer ? input.throttle : Math.sin(game.time * 0.3 + car.index) * 0.8;
-    const steer = car.isPlayer ? input.steer : Math.sin(game.time * 0.7 + car.index * 2) * 0.4;
-    drive(car, car.finished ? 0 : throttle, steer, STEP, car.index * 91 + 7);
+    const controls = car.isPlayer ? input : aiControls(game, car);
+    drive(car, car.finished ? 0 : controls.throttle, controls.steer, STEP, car.index * 91 + 7);
   }
+  resolveCollisions(game.cars);
   updateEffects(game);
   updateCamera(game);
+  if (isRaceOver(game.cars) && game.state === STATE_RACING) {
+    game.state = STATE_FINISHED;
+    game.standings = raceStandings(game.cars);
+    game.audio.reset();
+  }
 }
 
 function roundRect(context, x, y, width, height, radius) {
@@ -118,12 +150,6 @@ function drawCar(context, car) {
     context.fillRect(-6, -6, 12, 2);
     context.restore();
   }
-  for (const particle of car.dust) {
-    context.fillStyle = `rgba(230,215,185,${particle.life * 0.4})`;
-    context.beginPath();
-    context.arc(particle.x, particle.y, 4 + (1 - particle.life) * 6, 0, Math.PI * 2);
-    context.fill();
-  }
   for (const particle of car.sparks) {
     context.fillStyle = `rgba(255,190,90,${particle.life * 2})`;
     context.fillRect(particle.x, particle.y, 2, 2);
@@ -144,45 +170,6 @@ function drawCar(context, car) {
   context.restore();
 }
 
-function drawHud(game) {
-  const context = game.context;
-  const player = game.cars[0];
-  context.save();
-  context.setTransform(1, 0, 0, 1, 0, 0);
-  context.fillStyle = `${COLORS.deep}cc`;
-  roundRect(context, 20, 20, 220, 80, 16);
-  context.fill();
-  context.fillStyle = COLORS.cream;
-  context.font = '700 40px system-ui, sans-serif';
-  context.fillText(`${Math.abs(Math.round(player.speed))}`, 36, 65);
-  context.font = '600 12px system-ui, sans-serif';
-  context.fillText('KM/H', 118, 66);
-  context.fillText(`LAP ${Math.max(1, player.laps + 1)}/3  ${game.raceTime.toFixed(2)}s`, 36, 88);
-  context.fillStyle = COLORS.coral;
-  roundRect(context, 20, 590, 220, 10, 5);
-  context.fill();
-  context.fillStyle = COLORS.cream;
-  roundRect(context, 20, 590, 220 * player.driftMeter, 10, 5);
-  context.fill();
-  context.save();
-  context.translate(1040, 540);
-  context.scale(0.22, 0.22);
-  context.strokeStyle = `${COLORS.cream}88`;
-  context.lineWidth = 14;
-  context.beginPath();
-  MINIMAP_POINTS.forEach((point, index) => index === 0 ? context.moveTo(point.x, point.y) : context.lineTo(point.x, point.y));
-  context.closePath();
-  context.stroke();
-  context.restore();
-  for (const car of game.cars) {
-    context.fillStyle = car.color.body;
-    context.beginPath();
-    context.arc(1040 + car.x * 0.22, 540 + car.y * 0.22, 5, 0, Math.PI * 2);
-    context.fill();
-  }
-  context.restore();
-}
-
 function draw(game) {
   const context = game.context;
   context.setTransform(1, 0, 0, 1, 0, 0);
@@ -195,6 +182,7 @@ function draw(game) {
   context.scale(game.camera.zoom, game.camera.zoom);
   context.translate(-game.camera.x, -game.camera.y);
   drawTrack(context);
+  drawParticles(context, game.particles);
   for (const car of game.cars) drawCar(context, car);
   context.restore();
   drawHud(game);
@@ -207,6 +195,7 @@ function draw(game) {
     context.fillText('SCORCH CIRCUIT', VIEW.width / 2, VIEW.height / 2 - 20);
     context.font = '600 24px system-ui, sans-serif';
     context.fillText('SERPENT BAY — PRESS SPACE TO RACE', VIEW.width / 2, VIEW.height / 2 + 24);
+  context.fillText('↑ ACCEL   ← → STEER   SHIFT NITRO', VIEW.width / 2, VIEW.height / 2 + 62);
     context.textAlign = 'left';
   }
   if (game.state === STATE_COUNTDOWN) {
@@ -216,6 +205,7 @@ function draw(game) {
     context.fillText(Math.ceil(game.countdown - 0.6), VIEW.width / 2, 140);
     context.textAlign = 'left';
   }
+  if (game.state === STATE_FINISHED) drawFinish(context, game.standings);
 }
 
 export function startMain() {
@@ -224,6 +214,14 @@ export function startMain() {
   const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
   const seed = Number.isInteger(seedParam) ? seedParam : 20261202;
   const game = createGame(canvas, context, seed);
+  const shotName = params.get('shot');
+  if (shotName) {
+    game.state = STATE_COUNTDOWN;
+    stageShot(shotName, { game, seed });
+    draw(game);
+    window.__shotReady = true;
+    return;
+  }
   const keys = readKeys();
   let accumulator = 0;
   let last = performance.now();
@@ -235,10 +233,7 @@ export function startMain() {
       Object.assign(game, createGame(canvas, context, seed), { state: STATE_COUNTDOWN });
       accumulator = 0;
     }
-    const input = {
-      throttle: keys.has('ArrowUp') || keys.has('KeyW') ? 1 : keys.has('ArrowDown') || keys.has('KeyS') ? -1 : 0,
-      steer: keys.has('ArrowLeft') || keys.has('KeyA') ? -1 : keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0,
-    };
+    const input = playerControls(keys, game);
     while (accumulator >= STEP) {
       update(game, input);
       accumulator -= STEP;
@@ -249,3 +244,4 @@ export function startMain() {
 }
 
 if (typeof document !== 'undefined') startMain();
+if (typeof window !== 'undefined') window.scorch = { createGame, update };
