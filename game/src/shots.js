@@ -15,16 +15,18 @@ export function stageShot(name, world) {
   if (name === 'drift') simulateUntil(game, 42, randomSeed, (g) => g.cars[0].drift > 0.55);
   if (name === 'finish') {
     simulate(game, 240, randomSeed, 12, true);
+    emitParticle(game.particles, game.cars[0].x, game.cars[0].y, 'smoke', 3);
+    emitParticle(game.particles, game.cars[0].x, game.cars[0].y, 'smoke', 2);
+    game.state = 'finished';
     game.standings = raceStandings(game.cars);
   }
 }
 
 function simulate(game, seconds, seed, multiplier, untilFinish = false) {
   const frames = seconds * 60;
-  for (let frame = 0; frame < frames && (!untilFinish || !isRaceOver(game.cars)); frame += 1) {
+  for (let frame = 0; frame < frames; frame += 1) {
     for (let repeat = 0; repeat < multiplier; repeat += 1) stepGame(game, seed + frame * multiplier + repeat);
   }
-  if (untilFinish && !isRaceOver(game.cars)) game.standings = raceStandings(game.cars);
 }
 
 function simulateUntil(game, seconds, seed, condition) {
