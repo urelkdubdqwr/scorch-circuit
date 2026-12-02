@@ -85,22 +85,22 @@ export function drawFinish(context, cars) {
   context.textAlign = 'center';
   context.textBaseline = 'alphabetic';
   context.fillStyle = COLORS.coral;
-  context.font = '900 36px system-ui, sans-serif';
-  context.fillText('FINISH', 640, 76);
+  context.font = '900 28px system-ui, sans-serif';
+  context.fillText('FINISH', 640, 58);
   context.textAlign = 'left';
-  panel(context, 886, 500, 372, 190);
+  panel(context, 930, 532, 296, 136);
   context.fillStyle = COLORS.coral;
-  context.font = '800 20px system-ui, sans-serif';
-  context.fillText('STANDINGS', 908, 532);
+  context.font = '800 16px system-ui, sans-serif';
+  context.fillText('STANDINGS', 946, 557);
   cars.forEach((car, index) => {
-    const y = 562 + index * 30;
+    const y = 578 + index * 22;
     context.fillStyle = car.color.body;
     context.beginPath();
-    context.roundRect(908, y - 13, 14, 20, 4);
+    context.roundRect(946, y - 10, 10, 15, 3);
     context.fill();
     context.fillStyle = COLORS.cream;
-    context.font = '700 16px system-ui, sans-serif';
-    context.fillText(`${index + 1} ${car.name}`, 934, y + 2);
+    context.font = '700 12px system-ui, sans-serif';
+    context.fillText(`${index + 1} ${car.name}`, 964, y + 2);
     context.fillText(`${(car.currentLapTime || 0).toFixed(2)}`, 1186, y + 2);
   });
 }

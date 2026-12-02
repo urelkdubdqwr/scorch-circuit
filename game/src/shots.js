@@ -1,5 +1,6 @@
 import { STEP } from './config.js';
 import { isOnTrack } from './track.js';
+import { startFinishLine } from './track.js';
 import { aiControls, autopilotControls, raceStandings, resolveCollisions } from './ai.js';
 import { drive } from './car.js';
 import { emitParticle, updateParticles } from './particles.js';
@@ -31,11 +32,22 @@ export function stageShot(name, world) {
     emitParticle(game.particles, game.cars[0].x, game.cars[0].y, 'smoke', 10);
     game.state = 'finished';
     game.standings = raceStandings(game.cars);
-    game.camera.zoom = 1.3;
+    game.camera.zoom = 1.52;
   } else if (name === 'grid') {
     stageGrid(game);
+    simulate(game, 0.5, randomSeed, 2);
+    game.cars.forEach((car, index) => {
+      car.speed = 108 - index * 11;
+      car.vx = Math.cos(car.heading) * car.speed;
+      car.vy = Math.sin(car.heading) * car.speed;
+      car.currentLapTime = 0.12;
+      constrainShotCar(game, car);
+    });
+    emitParticle(game.particles, game.cars[0].x, game.cars[0].y, 'smoke', 14);
+    emitParticle(game.particles, game.cars[0].x, game.cars[0].y, 'smoke', 11);
     game.state = 'countdown';
-    game.countdown = 2.35;
+    game.countdown = 2.75;
+    game.raceTime = 0.12;
     game.camera.zoom = 1.3;
   }
 }
@@ -156,6 +168,7 @@ function forceDriftPose(car) {
 
 function arrangeFinishCrossing(game) {
   const player = game.cars[0];
+  const line = startFinishLine();
   player.speed = 252;
   player.vx = Math.cos(player.heading) * 252;
   player.vy = Math.sin(player.heading) * 252;
@@ -163,11 +176,25 @@ function arrangeFinishCrossing(game) {
   player.lapTimes = [31.84, 31.58];
   player.laps = 3;
   player.rawLaps = 3;
+  player.heading = line.angle;
+  player.x = line.x - Math.cos(line.angle) * 38;
+  player.y = line.y - Math.sin(line.angle) * 38;
+  player.vx = Math.cos(line.angle) * player.speed;
+  player.vy = Math.sin(line.angle) * player.speed;
+  for (let index = 0; index < 34; index += 1) {
+    const distance = 24 + index * 8;
+    const side = index % 2 ? 9 : -9;
+    player.tireMarks.push({
+      x: player.x - Math.cos(line.angle) * distance - Math.sin(line.angle) * side,
+      y: player.y - Math.sin(line.angle) * distance + Math.cos(line.angle) * side,
+      angle: line.angle, life: 4,
+    });
+  }
   constrainShotCar(game, player);
   game.cars.slice(1).forEach((car, index) => {
-    const back = 43 + index * 17;
-    car.x = player.x - Math.cos(player.heading) * back + Math.sin(player.heading) * (index % 2 ? 15 : -15);
-    car.y = player.y - Math.sin(player.heading) * back - Math.cos(player.heading) * (index % 2 ? 15 : -15);
+    const back = 72 + index * 15;
+    car.x = line.x - Math.cos(line.angle) * back + Math.sin(line.angle) * (index % 2 ? 14 : -14);
+    car.y = line.y - Math.sin(line.angle) * back - Math.cos(line.angle) * (index % 2 ? 14 : -14);
     car.heading = player.heading + (index - 1) * 0.05;
     car.speed = 234 - index * 8;
     car.vx = Math.cos(car.heading) * car.speed;
