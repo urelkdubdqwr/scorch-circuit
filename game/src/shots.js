@@ -1,6 +1,6 @@
 import { STEP } from './config.js';
 import { isOnTrack } from './track.js';
-import { startFinishLine } from './track.js';
+import { startFinishLine, TRACK_POINTS } from './track.js';
 import { aiControls, autopilotControls, raceStandings, resolveCollisions } from './ai.js';
 import { drive } from './car.js';
 import { emitParticle, updateParticles } from './particles.js';
@@ -19,7 +19,7 @@ export function stageShot(name, world) {
     stageGrid(game);
     game.countdown = 0.01;
     simulateUntil(game, 18, randomSeed, (candidate) => candidate.cars[0].drift > 0.42);
-    forceDriftPose(game.cars[0]);
+    forceDriftPose(game.cars[0], game);
     emitParticle(game.particles, game.cars[0].x, game.cars[0].y, 'smoke', 28);
     emitParticle(game.particles, game.cars[0].x, game.cars[0].y, 'spark', 4);
     game.camera.zoom = 1.32;
@@ -33,6 +33,8 @@ export function stageShot(name, world) {
     game.state = 'finished';
     game.standings = raceStandings(game.cars);
     game.camera.zoom = 1.52;
+    game.cars[0].finished = true;
+    game.cars[0].motionStreaks = [];
   } else if (name === 'grid') {
     stageGrid(game);
     simulate(game, 0.5, randomSeed, 2);
@@ -147,21 +149,29 @@ function addRaceEffects(game) {
   emitParticle(game.particles, player.x, player.y, 'spark', 3);
   emitParticle(game.particles, game.cars[1].x, game.cars[1].y, 'smoke', 8);
   emitParticle(game.particles, game.cars[2].x, game.cars[2].y, 'smoke', 6);
+  emitParticle(game.particles, game.cars[0].x, game.cars[0].y, 'spark', 24);
 }
 
-function forceDriftPose(car) {
-  car.heading += 0.62;
+function forceDriftPose(car, game) {
+  const poseIndex = Math.floor(game.cars[0].progress * TRACK_POINTS.length);
+  const pose = TRACK_POINTS[poseIndex];
+  const tangent = TRACK_POINTS[(poseIndex + 14) % TRACK_POINTS.length];
+  car.x = pose.x;
+  car.y = pose.y;
+  car.heading = Math.atan2(tangent.y - pose.y, tangent.x - pose.x);
   car.speed = 212;
   car.vx = Math.cos(car.heading) * 180 - Math.sin(car.heading) * 88;
   car.vy = Math.sin(car.heading) * 180 + Math.cos(car.heading) * 88;
   car.drift = 0.86;
   car.driftMeter = 0.72;
-  for (let index = 0; index < 26; index += 1) {
-    const progress = index / 26;
-    const distance = progress * 145;
-    const angle = car.heading + 0.28 - progress * 0.66;
-    car.tireMarks.push({ x: car.x - Math.cos(angle) * distance, y: car.y - Math.sin(angle) * distance, angle, life: 4 });
-    car.tireMarks.push({ x: car.x - Math.cos(angle) * distance + 16, y: car.y - Math.sin(angle) * distance + 16, angle, life: 4 });
+  for (let index = 0; index < 38; index += 1) {
+    const progress = index / 38;
+    const distance = progress * 165;
+    const angle = car.heading + 0.16 - progress * 0.34;
+    for (let side = -1; side <= 1; side += 2) {
+      car.tireMarks.push({ x: car.x - Math.cos(angle) * distance, y: car.y - Math.sin(angle) * distance, angle, life: 4 });
+      car.tireMarks.push({ x: car.x - Math.cos(angle) * distance + 16, y: car.y - Math.sin(angle) * distance + 16, angle, life: 4 });
+    }
   }
   car.tireMarks.splice(0, Math.max(0, car.tireMarks.length - 300));
 }

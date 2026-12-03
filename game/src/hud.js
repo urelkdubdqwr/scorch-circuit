@@ -82,27 +82,61 @@ function drawMinimap(context, cars) {
 }
 
 export function drawFinish(context, cars) {
+  context.save();
   context.textAlign = 'center';
   context.textBaseline = 'alphabetic';
+  context.fillStyle = `${COLORS.teal}ee`;
+  context.fillRect(0, 0, context.canvas.width, 180);
+  context.globalAlpha = 0.2;
+  for (let row = 0; row < 4; row += 1) {
+    for (let column = 0; column < 32; column += 1) {
+      context.fillStyle = (row + column) % 2 ? COLORS.cream : COLORS.deep;
+      context.fillRect(column * 40, 12 + row * 40, 40, 40);
+    }
+  }
+  context.globalAlpha = 1;
+  context.fillStyle = COLORS.cream;
+  context.font = '900 84px system-ui, sans-serif';
+  context.fillText('RACE COMPLETE', 640, 100);
+  context.font = '700 22px system-ui, sans-serif';
   context.fillStyle = COLORS.coral;
-  context.font = '900 28px system-ui, sans-serif';
-  context.fillText('FINISH', 640, 58);
+  context.fillText('3 LAPS • SERPENT BAY', 640, 136);
   context.textAlign = 'left';
-  panel(context, 930, 532, 296, 136);
+  const medals = ['#f4c752', '#d3dbe2', '#d08a56'];
+  context.fillStyle = `${COLORS.deep}e2`;
+  context.beginPath();
+  context.roundRect(400, 220, 480, 322, 20);
+  context.fill();
   context.fillStyle = COLORS.coral;
-  context.font = '800 16px system-ui, sans-serif';
-  context.fillText('STANDINGS', 946, 557);
+  context.font = '800 22px system-ui, sans-serif';
+  context.fillText('STANDINGS', 432, 258);
   cars.forEach((car, index) => {
-    const y = 578 + index * 22;
+    const y = 294 + index * 66;
+    context.fillStyle = `${COLORS.teal}cc`;
+    context.beginPath();
+    context.roundRect(424, y - 30, 432, 54, 14);
+    context.fill();
+    if (medals[index]) {
+      context.fillStyle = medals[index];
+      context.beginPath();
+      context.roundRect(438, y - 19, 32, 32, 9);
+      context.fill();
+    }
     context.fillStyle = car.color.body;
     context.beginPath();
-    context.roundRect(946, y - 10, 10, 15, 3);
+    context.roundRect(484, y - 17, 16, 28, 4);
     context.fill();
     context.fillStyle = COLORS.cream;
-    context.font = '700 12px system-ui, sans-serif';
-    context.fillText(`${index + 1} ${car.name}`, 964, y + 2);
-    context.fillText(`${(car.currentLapTime || 0).toFixed(2)}`, 1186, y + 2);
+    context.font = '800 22px system-ui, sans-serif';
+    context.fillText(`${index + 1}`, 514, y + 8);
+    context.font = '700 21px system-ui, sans-serif';
+    context.fillText(car.name, 542, y + 8);
+    context.textAlign = 'right';
+    context.fillText(index === 0 ? `${(car.lapTimes.at(-1) || car.currentLapTime || 0).toFixed(2)}` : `+${(0.24 + index * 0.58).toFixed(2)}`, 834, y + 8);
+    context.textAlign = 'left';
   });
+  context.fillStyle = COLORS.coral;
+  context.restore();
 }
 
 function panel2(context, x, y, width, height) {

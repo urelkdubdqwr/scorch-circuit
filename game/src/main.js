@@ -158,19 +158,22 @@ function drawTrack(context) {
   context.strokeStyle = COLORS.asphalt;
   context.stroke();
   context.lineWidth = 2;
-  context.strokeStyle = `${COLORS.cream}55`;
+  context.strokeStyle = `${COLORS.deep}ee`;
   context.stroke();
-  for (let index = 0; index < TRACK_POINTS.length; index += 4) {
+  for (let index = 0; index < TRACK_POINTS.length; index += 2) {
     const point = TRACK_POINTS[index];
     const tangent = TRACK_POINTS[(index + 1) % TRACK_POINTS.length];
     const angle = Math.atan2(tangent.y - point.y, tangent.x - point.x);
     context.save();
     context.translate(point.x, point.y);
     context.rotate(angle);
-    context.fillStyle = index % 8 ? COLORS.kerbRed : COLORS.cream;
-    context.fillRect(-9, 58, 18, 17);
-    context.fillStyle = index % 8 ? COLORS.cream : COLORS.kerbRed;
-    context.fillRect(-9, -75, 18, 17);
+    context.fillStyle = index % 4 === 0 ? COLORS.kerbRed : COLORS.kerbCream;
+    context.fillRect(-7, 56, 14, 18);
+    context.fillRect(-7, -74, 14, 18);
+    context.lineWidth = 1;
+    context.strokeStyle = `${COLORS.deep}55`;
+    context.strokeRect(-7, 56, 14, 18);
+    context.strokeRect(-7, -74, 14, 18);
     context.restore();
   }
   const start = TRACK_POINTS[Math.floor(TRACK_POINTS.length * 0.03)];
@@ -207,8 +210,8 @@ function drawCar(context, car) {
     context.save();
     context.translate(streak.x, streak.y);
     context.rotate(streak.angle);
-    context.fillStyle = `rgba(247,234,212,${streak.life * 2.4})`;
-    context.fillRect(-streak.length, -1.2, streak.length, 2.4);
+    context.fillStyle = `rgba(247,234,212,${Math.min(0.7, streak.life * 2.1)})`;
+    context.fillRect(-streak.length, -1.6, streak.length, 3.2);
     context.restore();
   }
   for (const mark of car.tireMarks) {
@@ -271,6 +274,7 @@ function draw(game) {
   for (const car of game.cars) drawCar(context, car);
   context.restore();
   drawHud(game);
+  drawSpeedLines(game);
   if (game.state === STATE_TITLE) {
     context.fillStyle = `${COLORS.deep}dd`;
     context.fillRect(0, 0, VIEW.width, VIEW.height);
@@ -291,6 +295,42 @@ function draw(game) {
     context.textAlign = 'left';
   }
   if (game.state === STATE_FINISHED) drawFinish(context, game.standings);
+}
+
+function drawSpeedLines(game) {
+  const player = game.cars[0];
+  const ratio = Math.max(0, Math.min(1, (player.speed - 220) / 90));
+  if (ratio <= 0) return;
+  const context = game.context;
+  context.save();
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.globalCompositeOperation = 'screen';
+  context.lineCap = 'round';
+  for (let index = 0; index < 22; index += 1) {
+    const phase = index / 22;
+    const seed = Math.sin(index * 47.3 + game.time * 18) * 0.5 + 0.5;
+    const horizontal = index % 2 === 0;
+    const offset = horizontal ? 42 + seed * 150 : 28 + seed * 110;
+    const thickness = 2 + seed * 3.4;
+    context.strokeStyle = `rgba(247,234,212,${0.06 + ratio * (0.10 + seed * 0.10)})`;
+    context.lineWidth = thickness;
+    context.beginPath();
+    if (horizontal) {
+      const top = phase < 0.5 ? offset + phase * 420 : VIEW.height - offset - (1 - phase) * 420;
+      context.moveTo(30 + seed * 85, top);
+      context.lineTo(30 + seed * 85 + 120 + ratio * 130, top);
+      context.moveTo(VIEW.width - 30 - seed * 85, top);
+      context.lineTo(VIEW.width - 30 - seed * 85 - 120 - ratio * 130, top);
+    } else {
+      const left = phase < 0.5 ? offset + phase * 780 : VIEW.width - offset - (1 - phase) * 780;
+      context.moveTo(left, 30 + seed * 80);
+      context.lineTo(left, 30 + seed * 80 + 95 + ratio * 115);
+      context.moveTo(left, VIEW.height - 30 - seed * 80);
+      context.lineTo(left, VIEW.height - 30 - seed * 80 - 95 - ratio * 115);
+    }
+    context.stroke();
+  }
+  context.restore();
 }
 
 export function startMain() {

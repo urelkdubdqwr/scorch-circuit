@@ -98,12 +98,12 @@ function updateRaceProgress(car, dt) {
 
 function updateEffects(car, dt) {
   if (car.speed > CAR.maxSpeed * 0.6) {
-    const streakCount = car.speed > CAR.maxSpeed * 0.82 ? 3 : 2;
+    const streakCount = car.speed > CAR.maxSpeed * 0.82 ? 4 : 3;
     for (let index = 0; index < streakCount; index += 1) {
       car.motionStreaks.push({
-        x: car.x - Math.cos(car.heading) * 15 + (index - 1) * 5 * Math.sin(car.heading),
-        y: car.y - Math.sin(car.heading) * 15 - (index - 1) * 5 * Math.cos(car.heading),
-        angle: car.heading, length: 20 + car.speed * 0.16, life: 0.16,
+        x: car.x - Math.cos(car.heading) * 18 + (index - 1) * 7 * Math.sin(car.heading),
+        y: car.y - Math.sin(car.heading) * 18 - (index - 1) * 7 * Math.cos(car.heading),
+        angle: car.heading, length: 18 + car.speed * 0.28, life: 0.24,
       });
     }
   }
@@ -114,6 +114,6 @@ function updateEffects(car, dt) {
   for (const p of car.dust) { p.x += p.vx * dt; p.y += p.vy * dt; }
   for (const p of car.sparks) { p.x += p.vx * dt; p.y += p.vy * dt; }
   if (car.dust.length > 60) car.dust.splice(0, car.dust.length - 60);
-  if (car.motionStreaks.length > 30) car.motionStreaks.splice(0, car.motionStreaks.length - 30);
+  if (car.motionStreaks.length > 64) car.motionStreaks.splice(0, car.motionStreaks.length - 64);
   if (car.tireMarks.length > 300) car.tireMarks.splice(0, car.tireMarks.length - 300);
 }
